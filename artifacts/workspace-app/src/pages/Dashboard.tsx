@@ -1,8 +1,8 @@
-import { useUser } from "@clerk/react";
+import { useAuthUser } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 
 export default function Dashboard() {
-  const { user } = useUser();
+  const { user } = useAuthUser();
   const greetingName = user?.firstName ?? "there";
 
   return (
@@ -49,8 +49,8 @@ export default function Dashboard() {
         </p>
         <p className="mt-2 text-base">
           You are signed in as{" "}
-          <span className="font-medium">
-            {user?.primaryEmailAddress?.emailAddress ?? user?.username ?? "—"}
+          <span className="font-medium" data-testid="text-user-email">
+            {user?.email ?? user?.fullName ?? "—"}
           </span>
           .
         </p>

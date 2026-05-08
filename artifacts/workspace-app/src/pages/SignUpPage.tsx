@@ -1,10 +1,14 @@
-import { SignUp } from "@clerk/react";
-import { Link } from "wouter";
+import { Redirect, Link } from "wouter";
 import { Logo } from "@/components/Logo";
+import { IS_DEV_AUTH_BYPASS, SignUpWidget } from "@/lib/auth";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export default function SignUpPage() {
+  if (IS_DEV_AUTH_BYPASS) {
+    return <Redirect to="/dashboard" />;
+  }
+
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col">
       <header className="border-b border-foreground/15">
@@ -15,11 +19,7 @@ export default function SignUpPage() {
         </div>
       </header>
       <main className="flex-1 flex items-center justify-center px-4 py-12">
-        <SignUp
-          routing="path"
-          path={`${basePath}/sign-up`}
-          signInUrl={`${basePath}/sign-in`}
-        />
+        <SignUpWidget basePath={basePath} />
       </main>
     </div>
   );

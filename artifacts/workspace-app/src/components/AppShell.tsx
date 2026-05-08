@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useClerk, useUser } from "@clerk/react";
+import { useAuthUser, useSignOut, IS_DEV_AUTH_BYPASS } from "@/lib/auth";
 import { Logo } from "./Logo";
 
 interface AppShellProps {
@@ -7,14 +7,11 @@ interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const { user } = useUser();
-  const { signOut } = useClerk();
+  const { user } = useAuthUser();
+  const signOut = useSignOut();
 
   const displayName =
-    user?.firstName ??
-    user?.username ??
-    user?.primaryEmailAddress?.emailAddress ??
-    "there";
+    user?.firstName ?? user?.fullName ?? user?.email ?? "there";
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground flex flex-col">
@@ -25,19 +22,29 @@ export function AppShell({ children }: AppShellProps) {
             <span className="hidden sm:inline-block text-xs uppercase tracking-[0.2em] text-muted-foreground border border-foreground/40 px-2 py-0.5">
               Workspace
             </span>
+            {IS_DEV_AUTH_BYPASS && (
+              <span
+                className="hidden sm:inline-block text-xs uppercase tracking-[0.2em] text-accent border border-accent px-2 py-0.5 font-semibold"
+                data-testid="badge-dev-auth"
+              >
+                Dev auth
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-4">
             <span className="hidden sm:block text-sm text-muted-foreground">
               {displayName}
             </span>
-            <button
-              type="button"
-              onClick={() => signOut()}
-              className="border border-foreground bg-white px-3 py-1.5 text-sm font-medium hover:bg-secondary transition-colors pm-shadow-sm"
-              data-testid="button-sign-out"
-            >
-              Sign out
-            </button>
+            {!IS_DEV_AUTH_BYPASS && (
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="border border-foreground bg-white px-3 py-1.5 text-sm font-medium hover:bg-secondary transition-colors pm-shadow-sm"
+                data-testid="button-sign-out"
+              >
+                Sign out
+              </button>
+            )}
           </div>
         </div>
       </header>
