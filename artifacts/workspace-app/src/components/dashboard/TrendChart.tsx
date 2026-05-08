@@ -29,25 +29,7 @@ export function TrendChart({ bins, bucketMs, loading }: TrendChartProps) {
           <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground font-medium">
             Activity over time
           </p>
-          <h2 className="text-xl font-semibold mt-1">Searches and cache hits</h2>
-        </div>
-        <div className="hidden sm:flex items-center gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="inline-block w-3 h-3"
-              style={{ backgroundColor: "hsl(150 24% 23%)" }}
-            />
-            Searches
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="inline-block w-3 h-3"
-              style={{ backgroundColor: "hsl(14 56% 60%)" }}
-            />
-            Cache hits
-          </span>
+          <h2 className="text-xl font-semibold mt-1">Searches</h2>
         </div>
       </div>
 
@@ -63,10 +45,6 @@ export function TrendChart({ bins, bucketMs, loading }: TrendChartProps) {
                 <linearGradient id="searchesGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="hsl(150 24% 23%)" stopOpacity={0.35} />
                   <stop offset="100%" stopColor="hsl(150 24% 23%)" stopOpacity={0.02} />
-                </linearGradient>
-                <linearGradient id="cacheGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(14 56% 60%)" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="hsl(14 56% 60%)" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="hsl(0 0% 11% / 0.08)" vertical={false} />
@@ -106,15 +84,6 @@ export function TrendChart({ bins, bucketMs, loading }: TrendChartProps) {
                 stroke="hsl(150 24% 23%)"
                 strokeWidth={2}
                 fill="url(#searchesGradient)"
-                isAnimationActive={false}
-              />
-              <Area
-                type="monotone"
-                dataKey="cacheHits"
-                name="Cache hits"
-                stroke="hsl(14 56% 60%)"
-                strokeWidth={2}
-                fill="url(#cacheGradient)"
                 isAnimationActive={false}
               />
             </AreaChart>

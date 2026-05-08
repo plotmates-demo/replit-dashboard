@@ -15,7 +15,6 @@ import {
   TIME_RANGE_OPTIONS,
   buildTimeRange,
   formatInteger,
-  formatPercent,
   type TimeRangeId,
 } from "@/lib/timeRange";
 
@@ -191,7 +190,7 @@ export default function Dashboard() {
       </form>
 
       <section
-        className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="mt-6 grid gap-4 sm:grid-cols-3"
         data-testid="kpi-row"
       >
         <KpiCard
@@ -204,6 +203,7 @@ export default function Dashboard() {
         <KpiCard
           label="Total searches"
           testId="kpi-total-searches"
+          accent
           loading={!kpis}
           value={kpis ? formatInteger(kpis.totalSearches) : "—"}
           hint={
@@ -222,20 +222,6 @@ export default function Dashboard() {
               ? `${formatInteger(
                   Math.max(0, kpis.totalSearches - kpis.uniqueAddresses),
                 )} repeats`
-              : undefined
-          }
-        />
-        <KpiCard
-          label="Cache hit rate"
-          testId="kpi-cache-hit-rate"
-          accent
-          loading={!kpis}
-          value={kpis ? formatPercent(kpis.cacheHitRate) : "—"}
-          hint={
-            kpis
-              ? `${formatInteger(kpis.cacheHits)} hits · ${formatInteger(
-                  kpis.forceRefreshCount,
-                )} force refresh`
               : undefined
           }
         />

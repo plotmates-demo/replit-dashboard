@@ -40,7 +40,7 @@ export function SearchTable({
           <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground font-medium">
             Search log
           </p>
-          <h2 className="text-xl font-semibold mt-1">Recent searches</h2>
+          <h2 className="text-xl font-semibold mt-1">Matching searches</h2>
         </div>
         <p className="text-xs text-muted-foreground tabular-nums">
           {loading
@@ -63,8 +63,6 @@ export function SearchTable({
                 <th className="px-6 py-3 font-medium">When</th>
                 <th className="px-6 py-3 font-medium">User</th>
                 <th className="px-6 py-3 font-medium">Address</th>
-                <th className="px-6 py-3 font-medium">Cache</th>
-                <th className="px-6 py-3 font-medium">Force</th>
                 <th className="px-6 py-3 font-medium">Job</th>
               </tr>
             </thead>
@@ -72,10 +70,10 @@ export function SearchTable({
               {rows.length === 0 && !loading ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={4}
                     className="px-6 py-10 text-center text-muted-foreground"
                   >
-                    No searches in this range.
+                    No searches match these filters.
                   </td>
                 </tr>
               ) : (
@@ -116,16 +114,6 @@ export function SearchTable({
                         >
                           {row.normalizedAddress ?? row.addressInput}
                         </button>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3">
-                      <Pill on={row.cacheHit} onLabel="HIT" offLabel="MISS" />
-                    </td>
-                    <td className="px-6 py-3">
-                      {row.forceRefresh ? (
-                        <Pill on={true} onLabel="FORCE" offLabel="—" />
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
@@ -172,24 +160,3 @@ export function SearchTable({
   );
 }
 
-function Pill({
-  on,
-  onLabel,
-  offLabel,
-}: {
-  on: boolean;
-  onLabel: string;
-  offLabel: string;
-}) {
-  return (
-    <span
-      className={`inline-block text-[10px] font-mono font-semibold tracking-wider px-1.5 py-0.5 border ${
-        on
-          ? "border-primary text-primary bg-primary/5"
-          : "border-foreground/20 text-muted-foreground"
-      }`}
-    >
-      {on ? onLabel : offLabel}
-    </span>
-  );
-}
