@@ -6,7 +6,7 @@ import {
 } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { AuthProvider, SignedIn, SignedOut } from "@/lib/auth";
+import { AdminOnly, AuthProvider, SignedIn, SignedOut } from "@/lib/auth";
 import Landing from "@/pages/Landing";
 import Dashboard from "@/pages/Dashboard";
 import SignInPage from "@/pages/SignInPage";
@@ -19,7 +19,14 @@ function HomeRoute() {
   return (
     <>
       <SignedIn>
-        <Redirect to="/dashboard" />
+        {/*
+          Send signed-in admins to the dashboard. Non-admins are redirected
+          out by AdminOnly on the dashboard route, so we don't need to
+          re-check here — they'll never see the dashboard, only the bounce.
+        */}
+        <AdminOnly fallback={<Redirect to="/dashboard" />}>
+          <Redirect to="/dashboard" />
+        </AdminOnly>
       </SignedIn>
       <SignedOut>
         <Landing />
@@ -32,7 +39,9 @@ function ProtectedDashboard() {
   return (
     <>
       <SignedIn>
-        <Dashboard />
+        <AdminOnly>
+          <Dashboard />
+        </AdminOnly>
       </SignedIn>
       <SignedOut>
         <Redirect to="/" />

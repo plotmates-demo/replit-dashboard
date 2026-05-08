@@ -1,17 +1,23 @@
 import type { Request, Response, NextFunction } from "express";
-import { getAuth } from "@clerk/express";
+import { getAuth, clerkClient } from "@clerk/express";
 import { logger } from "./logger";
 
 /**
- * Auth abstraction for the PlotMates workspace API.
+ * Auth & authorization for the PlotMates workspace API.
  *
+ * Authentication:
  * - In production, requests must carry a valid Clerk session.
  * - In development, an explicit bypass returns a fixed mock user so the team
  *   can develop against the API without real Clerk sessions (Clerk live keys
  *   are domain-locked to *.plotmates.com).
  *
+ * Authorization:
+ * - Only emails in the ALLOWED_ADMINS env var (comma-separated) may use the
+ *   workspace. Everyone else is treated as not-admin and the client redirects
+ *   them to www.plotmates.com.
+ *
  * Safety guarantees:
- * - The bypass is only honored when NODE_ENV !== "production".
+ * - The dev bypass is only honored when NODE_ENV !== "production".
  * - If NODE_ENV === "production" AND DEV_AUTH_BYPASS=true, the process
  *   refuses to start (see assertDevAuthSafety). This is the loud failure.
  */
@@ -48,6 +54,24 @@ export const IS_DEV_AUTH_BYPASS =
   !IS_PRODUCTION && process.env.DEV_AUTH_BYPASS !== "false";
 
 /**
+ * Set of allowed admin emails (lowercased), parsed from the ALLOWED_ADMINS
+ * env var. A comma-separated list, e.g. "alice@plotmates.com,bob@plotmates.com".
+ *
+ * Parsed once at module load. Changes to the env var require a restart.
+ */
+const ALLOWED_ADMINS: ReadonlySet<string> = new Set(
+  (process.env.ALLOWED_ADMINS ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+export function isAdmin(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return ALLOWED_ADMINS.has(email.toLowerCase());
+}
+
+/**
  * Crash the process if anyone tries to enable the dev auth bypass in a
  * production environment. Call this once at startup, before mounting routes.
  */
@@ -66,6 +90,16 @@ export function assertDevAuthSafety(): void {
       `[auth] DEV BYPASS ACTIVE — every request is treated as ${MOCK_DEV_USER.fullName} (${MOCK_DEV_USER.email}). This must never run in production.`,
     );
   }
+  if (ALLOWED_ADMINS.size === 0) {
+    logger.warn(
+      "[auth] ALLOWED_ADMINS is empty — no users will be authorized to use the workspace. Set ALLOWED_ADMINS to a comma-separated list of admin emails.",
+    );
+  } else {
+    logger.info(
+      { count: ALLOWED_ADMINS.size },
+      "[auth] ALLOWED_ADMINS loaded.",
+    );
+  }
 }
 
 declare global {
@@ -80,12 +114,15 @@ declare global {
 /**
  * Express middleware that requires an authenticated user and attaches it to
  * `req.authUser`. Returns 401 when no session is present.
+ *
+ * In production this fetches the user's profile (incl. email) from Clerk so
+ * downstream authorization checks have the email available.
  */
-export function requireAuth(
+export async function requireAuth(
   req: Request,
   res: Response,
   next: NextFunction,
-): void {
+): Promise<void> {
   if (IS_DEV_AUTH_BYPASS) {
     req.authUser = { ...MOCK_DEV_USER };
     return next();
@@ -98,12 +135,22 @@ export function requireAuth(
     return;
   }
 
-  req.authUser = {
-    id: userId,
-    email: null,
-    firstName: null,
-    lastName: null,
-    fullName: null,
-  };
-  next();
+  try {
+    const clerkUser = await clerkClient.users.getUser(userId);
+    const firstName = clerkUser.firstName ?? null;
+    const lastName = clerkUser.lastName ?? null;
+    req.authUser = {
+      id: clerkUser.id,
+      email: clerkUser.primaryEmailAddress?.emailAddress ?? null,
+      firstName,
+      lastName,
+      fullName:
+        clerkUser.fullName ??
+        ([firstName, lastName].filter(Boolean).join(" ") || null),
+    };
+    next();
+  } catch (err) {
+    req.log?.error({ err, userId }, "Failed to load Clerk user profile");
+    res.status(401).json({ error: "Unauthorized" });
+  }
 }

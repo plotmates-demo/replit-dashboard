@@ -8,3 +8,20 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface Me {
+  id: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  firstName: string | null;
+  /** @nullable */
+  lastName: string | null;
+  /** @nullable */
+  fullName: string | null;
+  isAdmin: boolean;
+}
+
+export interface ErrorResponse {
+  error: string;
+}

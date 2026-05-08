@@ -26,14 +26,15 @@ Internal workspace / admin app for the PlotMates team — a private companion to
   - `src/App.tsx` — AuthProvider + router
   - `src/pages/` — route components (Landing, Dashboard, SignInPage, SignUpPage, NotFound)
   - `src/components/` — shared UI (Logo, AppShell)
-  - `src/lib/auth.tsx` — auth abstraction (Clerk in prod, mock user in dev). Exports `AuthProvider`, `SignedIn`, `SignedOut`, `useAuthUser`, `useSignOut`, `IS_DEV_AUTH_BYPASS`, `MOCK_DEV_USER`. Always import from here — never from `@clerk/react` directly.
+  - `src/lib/auth.tsx` — auth + authorization abstraction (Clerk in prod, mock user in dev). Exports `AuthProvider`, `SignedIn`, `SignedOut`, `AdminOnly`, `useAuthUser`, `useIsAdmin`, `useSignOut`, `SignInWidget`, `SignUpWidget`, `IS_DEV_AUTH_BYPASS`, `MOCK_DEV_USER`. Always import from here — never from `@clerk/react` directly.
   - `src/lib/clerkAppearance.ts` — Clerk theming, mirrors plotmates.com look
   - `src/lib/queryClient.ts` — TanStack Query client
   - `src/index.css` — design tokens (PlotMates palette, Inter + Caveat)
   - `public/favicon.svg` — PlotMates favicon
 - `artifacts/api-server/` — Express API
   - `src/app.ts` — middleware chain. Calls `assertDevAuthSafety()` at boot; mounts Clerk middleware only when the dev bypass is OFF.
-  - `src/lib/auth.ts` — server auth abstraction. Exports `requireAuth` middleware, `MOCK_DEV_USER`, `IS_DEV_AUTH_BYPASS`, `assertDevAuthSafety`. Use `req.authUser` in handlers.
+  - `src/lib/auth.ts` — server auth + authorization. Exports `requireAuth` middleware (loads the Clerk user incl. email), `isAdmin(email)` checking against `ALLOWED_ADMINS`, `MOCK_DEV_USER`, `IS_DEV_AUTH_BYPASS`, `assertDevAuthSafety`. Use `req.authUser` in handlers.
+  - `src/routes/me.ts` — `GET /api/me` returning the authenticated user with `isAdmin` flag. Powers the client admin gate.
   - `src/routes/` — API route handlers
 - `lib/api-spec/openapi.yaml` — single source of truth for API contracts
 - `lib/db/src/schema/` — Drizzle schema (empty for now)
@@ -43,6 +44,7 @@ Internal workspace / admin app for the PlotMates team — a private companion to
 - **Clerk is the auth system in production**, using the user's external Clerk tenant (live keys, locked to the `plotmates.com` domain). The same Clerk tenant is shared with the public site.
 - **Dev auth bypass**: in any non-production environment the app substitutes a fixed mock user (`John Doe / john.doe@dev.local`) so the team can develop in the Replit preview without depending on Clerk's domain-locked live keys. The bypass is concentrated in two files — `artifacts/workspace-app/src/lib/auth.tsx` (client) and `artifacts/api-server/src/lib/auth.ts` (server) — and is fail-loud: the API server crashes at boot if `DEV_AUTH_BYPASS=true` is set with `NODE_ENV=production`. On the client, Vite hard-codes `import.meta.env.DEV` to `false` in production builds, so the bypass code is impossible to ship to prod. To opt out of the bypass in dev (e.g. to test against a real Clerk dev tenant), set `DEV_AUTH_BYPASS=false` and provide test Clerk keys.
 - **Auth gating happens in the router**: `/` shows the public landing → sign-in for signed-out users, and redirects to `/dashboard` for signed-in users. `/dashboard` is the protected placeholder; signed-out users are redirected back to `/`. This pattern is the seed for any future protected admin routes. Components import from `@/lib/auth` (`SignedIn`, `SignedOut`, `useAuthUser`, `useSignOut`) — never from `@clerk/react` directly — so the same gates work in dev bypass and prod.
+- **Authorization (admin allow-list)**: only emails in the server-side `ALLOWED_ADMINS` env var (comma-separated, case-insensitive) may use the workspace. The check lives entirely on the server — `isAdmin(email)` in `artifacts/api-server/src/lib/auth.ts`, exposed via `GET /api/me` which returns `{...user, isAdmin}`. The client uses `<AdminOnly>` (in `src/lib/auth.tsx`) to gate signed-in routes; non-admins are redirected to `https://www.plotmates.com` via `window.location.replace`. The list is parsed once at API server boot, so changing `ALLOWED_ADMINS` requires a restart (in production: redeploy). The dev mock user is checked against the list too, so adding/removing `john.doe@dev.local` from `ALLOWED_ADMINS` lets you test both allow and deny flows locally. New admin pages should sit behind `<SignedIn><AdminOnly>...</AdminOnly></SignedIn>`.
 - **Design language mirrors www.plotmates.com**: cream `#FAF9F5` background, forest green `#2D4A3E` primary, terracotta `#D4785E` accent, Inter for body, Caveat for the playful display accent, square corners (`--radius: 0px`), and a 4px brutalist offset shadow (`.pm-shadow`).
 - **Tailwind v4 with `@layer theme, base, clerk, components, utilities`** so `@clerk/themes/shadcn` styling sits in its own layer.
 - **Frontend is at `/`** so the dev URL lands on the workspace landing page directly.

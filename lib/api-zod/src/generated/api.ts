@@ -14,3 +14,19 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Returns the authenticated user along with whether they are authorized
+to use the workspace (their email is in the ALLOWED_ADMINS list).
+Returns 401 when no session is present.
+
+ * @summary Current authenticated user
+ */
+export const GetMeResponse = zod.object({
+  id: zod.string(),
+  email: zod.string().nullable(),
+  firstName: zod.string().nullable(),
+  lastName: zod.string().nullable(),
+  fullName: zod.string().nullable(),
+  isAdmin: zod.boolean(),
+});
