@@ -103,9 +103,22 @@ paths:
           required: false
           schema:
             type: boolean
+        - name: sort
+          in: query
+          description: Field to sort by (default `when` desc).
+          required: false
+          schema:
+            type: string
+            enum: [when, user, address]
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
         - name: limit
           in: query
-          description: Number of rows to return (default 20, max 100).
+          description: Number of rows to return (default 25, max 100).
           required: false
           schema:
             type: integer
@@ -311,10 +324,18 @@ components:
           type: integer
         returned:
           type: integer
+        total:
+          description: Total rows matching the query across all pages, capped at the server's row cap.
+          type: integer
+        truncated:
+          description: True if the result set was capped at the server's row cap.
+          type: boolean
       required:
         - limit
         - offset
         - returned
+        - total
+        - truncated
     SearchesPage:
       type: object
       properties:

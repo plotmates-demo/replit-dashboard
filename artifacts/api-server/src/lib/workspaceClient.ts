@@ -8,7 +8,8 @@ import { logger } from "./logger";
  */
 
 export interface UpstreamSearch {
-  id: number;
+  // Upstream serializes Postgres bigint as a string; accept either.
+  id: number | string;
   createdAtMs: number;
   userEmail: string | null;
   addressInput: string | null;

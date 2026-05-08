@@ -10,7 +10,6 @@ import {
   UpstreamError,
   WorkspaceClientConfigError,
   fetchAllSearches,
-  fetchSearchesPage,
   type SearchesQuery,
   type UpstreamSearch,
 } from "../lib/workspaceClient";
@@ -20,9 +19,34 @@ const router: IRouter = Router();
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const SUMMARY_MAX_ROWS = 5_000;
+const LIST_MAX_ROWS = 5_000;
+const DEFAULT_PAGE_SIZE = 25;
 const TOP_N = 5;
 
 router.use("/workspace", requireAdmin);
+
+function compareSearches(
+  a: UpstreamSearch,
+  b: UpstreamSearch,
+  sort: "when" | "user" | "address",
+  order: "asc" | "desc",
+): number {
+  let av: string | number;
+  let bv: string | number;
+  if (sort === "when") {
+    av = a.createdAtMs;
+    bv = b.createdAtMs;
+  } else if (sort === "user") {
+    av = (a.userEmail ?? "").toLowerCase();
+    bv = (b.userEmail ?? "").toLowerCase();
+  } else {
+    av = (a.normalizedAddress ?? a.addressInput ?? "").toLowerCase();
+    bv = (b.normalizedAddress ?? b.addressInput ?? "").toLowerCase();
+  }
+  if (av < bv) return order === "asc" ? -1 : 1;
+  if (av > bv) return order === "asc" ? 1 : -1;
+  return 0;
+}
 
 router.get("/workspace/searches", async (req, res) => {
   const parsed = ListSearchesQueryParams.safeParse(req.query);
@@ -32,9 +56,40 @@ router.get("/workspace/searches", async (req, res) => {
       .json({ error: `Invalid query: ${parsed.error.issues[0]?.message ?? "bad params"}` });
     return;
   }
+  const {
+    sort: sortParam,
+    order: orderParam,
+    limit: limitParam,
+    offset: offsetParam,
+    ...filterQuery
+  } = parsed.data;
+  const sort = sortParam ?? "when";
+  const order = orderParam ?? (sort === "when" ? "desc" : "asc");
+  const limit = limitParam ?? DEFAULT_PAGE_SIZE;
+  const offset = offsetParam ?? 0;
+
   try {
-    const page = await fetchSearchesPage(parsed.data as SearchesQuery);
-    const data = ListSearchesResponse.parse(page);
+    // Sort must apply across the entire result set, then paginate. We fetch
+    // up to LIST_MAX_ROWS matching rows from upstream, sort in-memory, then
+    // slice to the requested page. `truncated` tells the client whether the
+    // full set exceeded our cap.
+    const { items, truncated } = await fetchAllSearches(
+      filterQuery as Omit<SearchesQuery, "limit" | "offset">,
+      LIST_MAX_ROWS,
+    );
+    items.sort((a, b) => compareSearches(a, b, sort, order));
+    const pageItems = items.slice(offset, offset + limit);
+
+    const data = ListSearchesResponse.parse({
+      items: pageItems,
+      pagination: {
+        limit,
+        offset,
+        returned: pageItems.length,
+        total: items.length,
+        truncated,
+      },
+    });
     res.json(data);
   } catch (err) {
     handleUpstreamError(err, req, res);

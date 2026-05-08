@@ -76,12 +76,17 @@ export const ListSearchesQueryParams = zod.object({
     .describe("Case-insensitive substring match on raw or normalized address."),
   forceRefresh: zod.coerce.boolean().optional(),
   cacheHit: zod.coerce.boolean().optional(),
+  sort: zod
+    .enum(["when", "user", "address"])
+    .optional()
+    .describe("Field to sort by (default `when` desc)."),
+  order: zod.enum(["asc", "desc"]).optional(),
   limit: zod.coerce
     .number()
     .min(1)
     .max(listSearchesQueryLimitMax)
     .optional()
-    .describe("Number of rows to return (default 20, max 100)."),
+    .describe("Number of rows to return (default 25, max 100)."),
   offset: zod.coerce.number().min(listSearchesQueryOffsetMin).optional(),
 });
 
@@ -104,6 +109,14 @@ export const ListSearchesResponse = zod.object({
     limit: zod.number(),
     offset: zod.number(),
     returned: zod.number(),
+    total: zod
+      .number()
+      .describe(
+        "Total rows matching the query across all pages, capped at the server's row cap.",
+      ),
+    truncated: zod
+      .boolean()
+      .describe("True if the result set was capped at the server's row cap."),
   }),
 });
 

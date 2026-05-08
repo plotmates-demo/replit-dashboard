@@ -5,6 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListSearchesOrder } from "./listSearchesOrder";
+import type { ListSearchesSort } from "./listSearchesSort";
 
 export type ListSearchesParams = {
   /**
@@ -30,7 +32,12 @@ export type ListSearchesParams = {
   forceRefresh?: boolean;
   cacheHit?: boolean;
   /**
-   * Number of rows to return (default 20, max 100).
+   * Field to sort by (default `when` desc).
+   */
+  sort?: ListSearchesSort;
+  order?: ListSearchesOrder;
+  /**
+   * Number of rows to return (default 25, max 100).
    * @minimum 1
    * @maximum 100
    */

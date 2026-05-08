@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import type { Search, SearchesPagination } from "@workspace/api-client-react";
 import { formatTimestamp } from "@/lib/timeRange";
 
@@ -39,34 +38,15 @@ export function SearchTable({
   onSortChange,
 }: SearchTableProps) {
   const returned = pagination?.returned ?? rows.length;
-  const hasNextPage = returned >= pageSize;
+  const total = pagination?.total;
+  const truncated = pagination?.truncated ?? false;
+  const hasNextPage =
+    total !== undefined ? offset + returned < total : returned >= pageSize;
   const hasPrevPage = offset > 0;
   const pageStart = returned === 0 ? 0 : offset + 1;
   const pageEnd = offset + returned;
 
-  // Client-side sort applies to the current page only. For cross-page sort
-  // we'd need upstream sort support; this keeps the UX predictable for now.
-  const sortedRows = useMemo(() => {
-    const copy = [...rows];
-    copy.sort((a, b) => {
-      let av: string | number;
-      let bv: string | number;
-      if (sortKey === "when") {
-        av = a.createdAtMs;
-        bv = b.createdAtMs;
-      } else if (sortKey === "user") {
-        av = (a.userEmail ?? "").toLowerCase();
-        bv = (b.userEmail ?? "").toLowerCase();
-      } else {
-        av = rowAddress(a).toLowerCase();
-        bv = rowAddress(b).toLowerCase();
-      }
-      if (av < bv) return sortDir === "asc" ? -1 : 1;
-      if (av > bv) return sortDir === "asc" ? 1 : -1;
-      return 0;
-    });
-    return copy;
-  }, [rows, sortKey, sortDir]);
+  // Server sorts the full result set then slices the requested page.
 
   return (
     <section
@@ -85,7 +65,11 @@ export function SearchTable({
             ? "Loading…"
             : returned === 0
               ? "No results"
-              : `${pageStart}–${pageEnd}`}
+              : total !== undefined
+                ? `${pageStart}–${pageEnd} of ${total.toLocaleString()}${
+                    truncated ? "+" : ""
+                  }`
+                : `${pageStart}–${pageEnd}`}
         </p>
       </header>
 
@@ -119,7 +103,7 @@ export function SearchTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-foreground/10">
-              {sortedRows.length === 0 && !loading ? (
+              {rows.length === 0 && !loading ? (
                 <tr>
                   <td
                     colSpan={3}
@@ -129,7 +113,7 @@ export function SearchTable({
                   </td>
                 </tr>
               ) : (
-                sortedRows.map((row) => (
+                rows.map((row) => (
                   <tr
                     key={row.id}
                     className="hover:bg-secondary/30 transition-colors"

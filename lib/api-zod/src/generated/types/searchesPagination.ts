@@ -10,4 +10,8 @@ export interface SearchesPagination {
   limit: number;
   offset: number;
   returned: number;
+  /** Total rows matching the query across all pages, capped at the server's row cap. */
+  total: number;
+  /** True if the result set was capped at the server's row cap. */
+  truncated: boolean;
 }

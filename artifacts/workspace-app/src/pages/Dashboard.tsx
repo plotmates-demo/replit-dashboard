@@ -92,10 +92,18 @@ export default function Dashboard() {
     setRangeMode("custom");
   }
 
-  // Reset pagination whenever filters or range change.
+  // Reset pagination whenever filters, range, or sort change.
   useEffect(() => {
     setOffset(0);
-  }, [rangeMode, customFromStr, customToStr, emailFilter, addressFilter]);
+  }, [
+    rangeMode,
+    customFromStr,
+    customToStr,
+    emailFilter,
+    addressFilter,
+    sortKey,
+    sortDir,
+  ]);
 
   const sharedFilters = useMemo(
     () => ({
@@ -117,8 +125,14 @@ export default function Dashboard() {
   const summary = summaryQuery.data;
 
   const listParams = useMemo(
-    () => ({ ...sharedFilters, limit: PAGE_SIZE, offset }),
-    [sharedFilters, offset],
+    () => ({
+      ...sharedFilters,
+      limit: PAGE_SIZE,
+      offset,
+      sort: sortKey,
+      order: sortDir,
+    }),
+    [sharedFilters, offset, sortKey, sortDir],
   );
   const listQuery = useListSearches(listParams, {
     query: {

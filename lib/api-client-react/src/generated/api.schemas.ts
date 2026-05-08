@@ -49,6 +49,10 @@ export interface SearchesPagination {
   limit: number;
   offset: number;
   returned: number;
+  /** Total rows matching the query across all pages, capped at the server's row cap. */
+  total: number;
+  /** True if the result set was capped at the server's row cap. */
+  truncated: boolean;
 }
 
 export interface SearchesPage {
@@ -120,7 +124,12 @@ export type ListSearchesParams = {
   forceRefresh?: boolean;
   cacheHit?: boolean;
   /**
-   * Number of rows to return (default 20, max 100).
+   * Field to sort by (default `when` desc).
+   */
+  sort?: ListSearchesSort;
+  order?: ListSearchesOrder;
+  /**
+   * Number of rows to return (default 25, max 100).
    * @minimum 1
    * @maximum 100
    */
@@ -130,6 +139,23 @@ export type ListSearchesParams = {
    */
   offset?: number;
 };
+
+export type ListSearchesSort =
+  (typeof ListSearchesSort)[keyof typeof ListSearchesSort];
+
+export const ListSearchesSort = {
+  when: "when",
+  user: "user",
+  address: "address",
+} as const;
+
+export type ListSearchesOrder =
+  (typeof ListSearchesOrder)[keyof typeof ListSearchesOrder];
+
+export const ListSearchesOrder = {
+  asc: "asc",
+  desc: "desc",
+} as const;
 
 export type GetSearchesSummaryParams = {
   /**
