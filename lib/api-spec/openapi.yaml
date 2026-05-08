@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: auth
     description: Authentication and authorization
+  - name: workspace
+    description: Workspace analytics endpoints (admin-only)
 paths:
   /healthz:
     get:
@@ -44,6 +46,184 @@ paths:
                 $ref: "#/components/schemas/Me"
         "401":
           description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /workspace/searches:
+    get:
+      operationId: listSearches
+      tags: [workspace]
+      summary: List search activity
+      description: |
+        Server-side proxy to the upstream `GET /v1/workspace/searches` endpoint.
+        Forwards filters as-is; the upstream API token is held server-side and
+        never sent to the browser.
+
+        Requires the caller to be authenticated AND on the `ALLOWED_ADMINS`
+        allow-list. Returns 403 otherwise.
+      parameters:
+        - name: from
+          in: query
+          description: Inclusive lower bound on `createdAtMs` (epoch ms).
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: to
+          in: query
+          description: Inclusive upper bound on `createdAtMs` (epoch ms).
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: email
+          in: query
+          description: Case-insensitive substring match on user email.
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: address
+          in: query
+          description: Case-insensitive substring match on raw or normalized address.
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: forceRefresh
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: cacheHit
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: limit
+          in: query
+          description: Number of rows to return (default 20, max 100).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: A page of search activity rows.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchesPage"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — not on the admin allow-list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Upstream API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /workspace/searches/summary:
+    get:
+      operationId: getSearchesSummary
+      tags: [workspace]
+      summary: Aggregated search activity summary
+      description: |
+        Server-side aggregation over the matching search rows in the requested
+        time range. Used to power KPI cards, the trend chart, and top
+        users / addresses lists. The server pages through the upstream API
+        internally up to a hard cap (returns `truncated: true` if hit).
+
+        Requires the caller to be authenticated AND on the `ALLOWED_ADMINS`
+        allow-list.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: to
+          in: query
+          required: false
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: email
+          in: query
+          required: false
+          schema: { type: string, maxLength: 200 }
+        - name: address
+          in: query
+          required: false
+          schema: { type: string, maxLength: 200 }
+        - name: forceRefresh
+          in: query
+          required: false
+          schema: { type: boolean }
+        - name: cacheHit
+          in: query
+          required: false
+          schema: { type: boolean }
+        - name: bucketMs
+          in: query
+          description: |
+            Trend chart bucket size in milliseconds. If omitted, the server
+            picks a sensible bucket based on the time range
+            (hour for ≤48h, day otherwise).
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 60000
+      responses:
+        "200":
+          description: Aggregated metrics for the requested range.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchesSummary"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Upstream API error
           content:
             application/json:
               schema:
@@ -86,3 +266,163 @@ components:
           type: string
       required:
         - error
+    Search:
+      type: object
+      properties:
+        id:
+          # Upstream serializes Postgres bigint as a string; allow either.
+          type: ["string", "integer"]
+        createdAtMs:
+          type: integer
+          format: int64
+        userEmail:
+          type: ["string", "null"]
+        addressInput:
+          type: ["string", "null"]
+        normalizedAddress:
+          type: ["string", "null"]
+        normalizedAddressLower:
+          type: ["string", "null"]
+        country:
+          type: ["string", "null"]
+        forceRefresh:
+          type: boolean
+        cacheHit:
+          type: boolean
+        jobId:
+          type: ["string", "null"]
+      required:
+        - id
+        - createdAtMs
+        - userEmail
+        - addressInput
+        - normalizedAddress
+        - normalizedAddressLower
+        - country
+        - forceRefresh
+        - cacheHit
+        - jobId
+    SearchesPagination:
+      type: object
+      properties:
+        limit:
+          type: integer
+        offset:
+          type: integer
+        returned:
+          type: integer
+      required:
+        - limit
+        - offset
+        - returned
+    SearchesPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Search"
+        pagination:
+          $ref: "#/components/schemas/SearchesPagination"
+      required:
+        - items
+        - pagination
+    SearchesKpis:
+      type: object
+      properties:
+        totalSearches:
+          type: integer
+        uniqueUsers:
+          type: integer
+        uniqueAddresses:
+          type: integer
+        cacheHits:
+          type: integer
+        cacheHitRate:
+          type: number
+          description: Ratio in [0, 1]. 0 if there are no rows.
+        forceRefreshCount:
+          type: integer
+      required:
+        - totalSearches
+        - uniqueUsers
+        - uniqueAddresses
+        - cacheHits
+        - cacheHitRate
+        - forceRefreshCount
+    TrendBin:
+      type: object
+      properties:
+        tsMs:
+          type: integer
+          format: int64
+        count:
+          type: integer
+        cacheHits:
+          type: integer
+      required:
+        - tsMs
+        - count
+        - cacheHits
+    TopUser:
+      type: object
+      properties:
+        email:
+          type: string
+        count:
+          type: integer
+      required:
+        - email
+        - count
+    TopAddress:
+      type: object
+      properties:
+        address:
+          type: string
+        count:
+          type: integer
+      required:
+        - address
+        - count
+    SearchesSummary:
+      type: object
+      properties:
+        rangeFromMs:
+          type: integer
+          format: int64
+        rangeToMs:
+          type: integer
+          format: int64
+        bucketMs:
+          type: integer
+          format: int64
+        kpis:
+          $ref: "#/components/schemas/SearchesKpis"
+        bins:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendBin"
+        topUsers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopUser"
+        topAddresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopAddress"
+        scannedRows:
+          type: integer
+          description: Number of rows the server actually aggregated.
+        truncated:
+          type: boolean
+          description: True if the internal pagination cap was hit and not all matching rows were aggregated.
+      required:
+        - rangeFromMs
+        - rangeToMs
+        - bucketMs
+        - kpis
+        - bins
+        - topUsers
+        - topAddresses
+        - scannedRows
+        - truncated

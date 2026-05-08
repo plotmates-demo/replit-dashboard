@@ -30,3 +30,162 @@ export const GetMeResponse = zod.object({
   fullName: zod.string().nullable(),
   isAdmin: zod.boolean(),
 });
+
+/**
+ * Server-side proxy to the upstream `GET /v1/workspace/searches` endpoint.
+Forwards filters as-is; the upstream API token is held server-side and
+never sent to the browser.
+
+Requires the caller to be authenticated AND on the `ALLOWED_ADMINS`
+allow-list. Returns 403 otherwise.
+
+ * @summary List search activity
+ */
+export const listSearchesQueryFromMin = 0;
+
+export const listSearchesQueryToMin = 0;
+
+export const listSearchesQueryEmailMax = 200;
+
+export const listSearchesQueryAddressMax = 200;
+
+export const listSearchesQueryLimitMax = 100;
+
+export const listSearchesQueryOffsetMin = 0;
+
+export const ListSearchesQueryParams = zod.object({
+  from: zod.coerce
+    .number()
+    .min(listSearchesQueryFromMin)
+    .optional()
+    .describe("Inclusive lower bound on `createdAtMs` (epoch ms)."),
+  to: zod.coerce
+    .number()
+    .min(listSearchesQueryToMin)
+    .optional()
+    .describe("Inclusive upper bound on `createdAtMs` (epoch ms)."),
+  email: zod.coerce
+    .string()
+    .max(listSearchesQueryEmailMax)
+    .optional()
+    .describe("Case-insensitive substring match on user email."),
+  address: zod.coerce
+    .string()
+    .max(listSearchesQueryAddressMax)
+    .optional()
+    .describe("Case-insensitive substring match on raw or normalized address."),
+  forceRefresh: zod.coerce.boolean().optional(),
+  cacheHit: zod.coerce.boolean().optional(),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listSearchesQueryLimitMax)
+    .optional()
+    .describe("Number of rows to return (default 20, max 100)."),
+  offset: zod.coerce.number().min(listSearchesQueryOffsetMin).optional(),
+});
+
+export const ListSearchesResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.union([zod.string(), zod.number()]),
+      createdAtMs: zod.number(),
+      userEmail: zod.string().nullable(),
+      addressInput: zod.string().nullable(),
+      normalizedAddress: zod.string().nullable(),
+      normalizedAddressLower: zod.string().nullable(),
+      country: zod.string().nullable(),
+      forceRefresh: zod.boolean(),
+      cacheHit: zod.boolean(),
+      jobId: zod.string().nullable(),
+    }),
+  ),
+  pagination: zod.object({
+    limit: zod.number(),
+    offset: zod.number(),
+    returned: zod.number(),
+  }),
+});
+
+/**
+ * Server-side aggregation over the matching search rows in the requested
+time range. Used to power KPI cards, the trend chart, and top
+users / addresses lists. The server pages through the upstream API
+internally up to a hard cap (returns `truncated: true` if hit).
+
+Requires the caller to be authenticated AND on the `ALLOWED_ADMINS`
+allow-list.
+
+ * @summary Aggregated search activity summary
+ */
+export const getSearchesSummaryQueryFromMin = 0;
+
+export const getSearchesSummaryQueryToMin = 0;
+
+export const getSearchesSummaryQueryEmailMax = 200;
+
+export const getSearchesSummaryQueryAddressMax = 200;
+
+export const getSearchesSummaryQueryBucketMsMin = 60000;
+
+export const GetSearchesSummaryQueryParams = zod.object({
+  from: zod.coerce.number().min(getSearchesSummaryQueryFromMin).optional(),
+  to: zod.coerce.number().min(getSearchesSummaryQueryToMin).optional(),
+  email: zod.coerce.string().max(getSearchesSummaryQueryEmailMax).optional(),
+  address: zod.coerce
+    .string()
+    .max(getSearchesSummaryQueryAddressMax)
+    .optional(),
+  forceRefresh: zod.coerce.boolean().optional(),
+  cacheHit: zod.coerce.boolean().optional(),
+  bucketMs: zod.coerce
+    .number()
+    .min(getSearchesSummaryQueryBucketMsMin)
+    .optional()
+    .describe(
+      "Trend chart bucket size in milliseconds. If omitted, the server\npicks a sensible bucket based on the time range\n(hour for ≤48h, day otherwise).\n",
+    ),
+});
+
+export const GetSearchesSummaryResponse = zod.object({
+  rangeFromMs: zod.number(),
+  rangeToMs: zod.number(),
+  bucketMs: zod.number(),
+  kpis: zod.object({
+    totalSearches: zod.number(),
+    uniqueUsers: zod.number(),
+    uniqueAddresses: zod.number(),
+    cacheHits: zod.number(),
+    cacheHitRate: zod
+      .number()
+      .describe("Ratio in [0, 1]. 0 if there are no rows."),
+    forceRefreshCount: zod.number(),
+  }),
+  bins: zod.array(
+    zod.object({
+      tsMs: zod.number(),
+      count: zod.number(),
+      cacheHits: zod.number(),
+    }),
+  ),
+  topUsers: zod.array(
+    zod.object({
+      email: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  topAddresses: zod.array(
+    zod.object({
+      address: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  scannedRows: zod
+    .number()
+    .describe("Number of rows the server actually aggregated."),
+  truncated: zod
+    .boolean()
+    .describe(
+      "True if the internal pagination cap was hit and not all matching rows were aggregated.",
+    ),
+});

@@ -25,3 +25,137 @@ export interface Me {
 export interface ErrorResponse {
   error: string;
 }
+
+export interface Search {
+  id: string | number;
+  createdAtMs: number;
+  /** @nullable */
+  userEmail: string | null;
+  /** @nullable */
+  addressInput: string | null;
+  /** @nullable */
+  normalizedAddress: string | null;
+  /** @nullable */
+  normalizedAddressLower: string | null;
+  /** @nullable */
+  country: string | null;
+  forceRefresh: boolean;
+  cacheHit: boolean;
+  /** @nullable */
+  jobId: string | null;
+}
+
+export interface SearchesPagination {
+  limit: number;
+  offset: number;
+  returned: number;
+}
+
+export interface SearchesPage {
+  items: Search[];
+  pagination: SearchesPagination;
+}
+
+export interface SearchesKpis {
+  totalSearches: number;
+  uniqueUsers: number;
+  uniqueAddresses: number;
+  cacheHits: number;
+  /** Ratio in [0, 1]. 0 if there are no rows. */
+  cacheHitRate: number;
+  forceRefreshCount: number;
+}
+
+export interface TrendBin {
+  tsMs: number;
+  count: number;
+  cacheHits: number;
+}
+
+export interface TopUser {
+  email: string;
+  count: number;
+}
+
+export interface TopAddress {
+  address: string;
+  count: number;
+}
+
+export interface SearchesSummary {
+  rangeFromMs: number;
+  rangeToMs: number;
+  bucketMs: number;
+  kpis: SearchesKpis;
+  bins: TrendBin[];
+  topUsers: TopUser[];
+  topAddresses: TopAddress[];
+  /** Number of rows the server actually aggregated. */
+  scannedRows: number;
+  /** True if the internal pagination cap was hit and not all matching rows were aggregated. */
+  truncated: boolean;
+}
+
+export type ListSearchesParams = {
+  /**
+   * Inclusive lower bound on `createdAtMs` (epoch ms).
+   * @minimum 0
+   */
+  from?: number;
+  /**
+   * Inclusive upper bound on `createdAtMs` (epoch ms).
+   * @minimum 0
+   */
+  to?: number;
+  /**
+   * Case-insensitive substring match on user email.
+   * @maxLength 200
+   */
+  email?: string;
+  /**
+   * Case-insensitive substring match on raw or normalized address.
+   * @maxLength 200
+   */
+  address?: string;
+  forceRefresh?: boolean;
+  cacheHit?: boolean;
+  /**
+   * Number of rows to return (default 20, max 100).
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type GetSearchesSummaryParams = {
+  /**
+   * @minimum 0
+   */
+  from?: number;
+  /**
+   * @minimum 0
+   */
+  to?: number;
+  /**
+   * @maxLength 200
+   */
+  email?: string;
+  /**
+   * @maxLength 200
+   */
+  address?: string;
+  forceRefresh?: boolean;
+  cacheHit?: boolean;
+  /**
+ * Trend chart bucket size in milliseconds. If omitted, the server
+picks a sensible bucket based on the time range
+(hour for ≤48h, day otherwise).
+
+ * @minimum 60000
+ */
+  bucketMs?: number;
+};

@@ -25,7 +25,10 @@ Internal workspace / admin app for the PlotMates team — a private companion to
 - `artifacts/workspace-app/` — the workspace web app
   - `src/App.tsx` — AuthProvider + router
   - `src/pages/` — route components (Landing, Dashboard, SignInPage, SignUpPage, NotFound)
+  - `src/pages/Dashboard.tsx` — the main analytics surface (time range chips, filters, KPI row, trend chart, insights, search log table)
   - `src/components/` — shared UI (Logo, AppShell)
+  - `src/components/dashboard/` — `KpiCard`, `TrendChart` (recharts area chart), `InsightsPanel` (top users / addresses), `SearchTable` (paginated, click-to-filter)
+  - `src/lib/timeRange.ts` — time range presets (24h / 7d / today / yesterday) and formatters
   - `src/lib/auth.tsx` — auth + authorization abstraction (Clerk in prod, mock user in dev). Exports `AuthProvider`, `SignedIn`, `SignedOut`, `AdminOnly`, `useAuthUser`, `useIsAdmin`, `useSignOut`, `SignInWidget`, `SignUpWidget`, `IS_DEV_AUTH_BYPASS`, `MOCK_DEV_USER`. Always import from here — never from `@clerk/react` directly.
   - `src/lib/clerkAppearance.ts` — Clerk theming, mirrors plotmates.com look
   - `src/lib/queryClient.ts` — TanStack Query client
@@ -33,8 +36,10 @@ Internal workspace / admin app for the PlotMates team — a private companion to
   - `public/favicon.svg` — PlotMates favicon
 - `artifacts/api-server/` — Express API
   - `src/app.ts` — middleware chain. Calls `assertDevAuthSafety()` at boot; mounts Clerk middleware only when the dev bypass is OFF.
-  - `src/lib/auth.ts` — server auth + authorization. Exports `requireAuth` middleware (loads the Clerk user incl. email), `isAdmin(email)` checking against `ALLOWED_ADMINS`, `MOCK_DEV_USER`, `IS_DEV_AUTH_BYPASS`, `assertDevAuthSafety`. Use `req.authUser` in handlers.
+  - `src/lib/auth.ts` — server auth + authorization. Exports `requireAuth` middleware (loads the Clerk user incl. email), `requireAdmin` middleware (auth + ALLOWED_ADMINS check, returns 403 for non-admins), `isAdmin(email)`, `MOCK_DEV_USER`, `IS_DEV_AUTH_BYPASS`, `assertDevAuthSafety`. Use `req.authUser` in handlers.
+  - `src/lib/workspaceClient.ts` — server-side client for the upstream PlotMates search API. Holds `WORKSPACE_API_TOKEN` and `WORKSPACE_API_BASE_URL` exclusively; throws `UpstreamError` / `WorkspaceClientConfigError`. Exposes `fetchSearchesPage` (single page proxy) and `fetchAllSearches` (internal pagination up to a row cap with `truncated` flag).
   - `src/routes/me.ts` — `GET /api/me` returning the authenticated user with `isAdmin` flag. Powers the client admin gate.
+  - `src/routes/workspace.ts` — admin-only analytics endpoints. `GET /api/workspace/searches` proxies the upstream list (filters + pagination); `GET /api/workspace/searches/summary` aggregates KPIs, time-bucketed bins, and top users / addresses server-side. Both are gated behind `requireAdmin` (router-level `router.use("/workspace", requireAdmin)`).
   - `src/routes/` — API route handlers
 - `lib/api-spec/openapi.yaml` — single source of truth for API contracts
 - `lib/db/src/schema/` — Drizzle schema (empty for now)
@@ -51,16 +56,18 @@ Internal workspace / admin app for the PlotMates team — a private companion to
 
 ## Product
 
-A minimal foundation for the PlotMates internal workspace:
+The internal PlotMates workspace:
 - Public landing page with a sign-in CTA for the team.
 - Clerk-powered sign-in and sign-up flows, themed to match plotmates.com.
-- A protected `/dashboard` with a welcome message and placeholder cards for future admin areas (Waitlist, Projects, Community).
+- A protected `/dashboard` — the search activity health dashboard. KPI row (unique users, total searches, unique addresses, cache hit rate), trend chart (searches + cache hits over time), insights (top active users, most searched addresses), and a paginated, filterable search log table. Time chips for last 24h / 7d / today / yesterday. Filter inputs for email and address; clicking any user or address row applies it as a filter across the whole dashboard.
 
-Future admin features should be added as new protected routes following the same `<Show when="signed-in">` / redirect pattern in `src/App.tsx`.
+Future admin features should be added as new protected routes following the same `<Show when="signed-in">` / `<AdminOnly>` pattern in `src/App.tsx`. Server endpoints for new admin areas should be mounted under a path that's gated by `requireAdmin` (see `src/routes/workspace.ts` for the pattern).
 
 ## User preferences
 
 _Populate as you build — explicit user instructions worth remembering across sessions._
+
+- **Workspace search API integration is a server-side proxy**: the dashboard never talks to the upstream PlotMates search API directly. The Express server exposes `/api/workspace/searches` and `/api/workspace/searches/summary`; these forward to upstream `GET /v1/workspace/searches` using the `WORKSPACE_API_TOKEN` bearer (held in `process.env` on the server only — Vite's client bundle never sees it). Endpoints are gated by `requireAdmin` so even an authenticated non-admin gets a 403 if they bypass the client gate. Query parameters are validated with the generated Zod schemas before hitting the upstream. The summary endpoint paginates internally up to a 5,000-row cap and sets `truncated: true` if it hits the cap (the dashboard surfaces this with a chip warning). Configuration env vars: `WORKSPACE_API_BASE_URL` (shared) and `WORKSPACE_API_TOKEN` (secret).
 
 ## Gotchas
 

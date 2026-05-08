@@ -7,5 +7,15 @@
  */
 
 export * from "./errorResponse";
+export * from "./getSearchesSummaryParams";
 export * from "./healthStatus";
+export * from "./listSearchesParams";
 export * from "./me";
+export * from "./search";
+export * from "./searchesKpis";
+export * from "./searchesPage";
+export * from "./searchesPagination";
+export * from "./searchesSummary";
+export * from "./topAddress";
+export * from "./topUser";
+export * from "./trendBin";

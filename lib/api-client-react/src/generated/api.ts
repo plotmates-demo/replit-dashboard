@@ -13,7 +13,15 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { ErrorResponse, HealthStatus, Me } from "./api.schemas";
+import type {
+  ErrorResponse,
+  GetSearchesSummaryParams,
+  HealthStatus,
+  ListSearchesParams,
+  Me,
+  SearchesPage,
+  SearchesSummary,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
 import type { ErrorType } from "../custom-fetch";
@@ -159,6 +167,215 @@ export function useGetMe<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Server-side proxy to the upstream `GET /v1/workspace/searches` endpoint.
+Forwards filters as-is; the upstream API token is held server-side and
+never sent to the browser.
+
+Requires the caller to be authenticated AND on the `ALLOWED_ADMINS`
+allow-list. Returns 403 otherwise.
+
+ * @summary List search activity
+ */
+export const getListSearchesUrl = (params?: ListSearchesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/workspace/searches?${stringifiedParams}`
+    : `/api/workspace/searches`;
+};
+
+export const listSearches = async (
+  params?: ListSearchesParams,
+  options?: RequestInit,
+): Promise<SearchesPage> => {
+  return customFetch<SearchesPage>(getListSearchesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListSearchesQueryKey = (params?: ListSearchesParams) => {
+  return [`/api/workspace/searches`, ...(params ? [params] : [])] as const;
+};
+
+export const getListSearchesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSearches>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: ListSearchesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSearches>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSearchesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSearches>>> = ({
+    signal,
+  }) => listSearches(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSearches>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSearchesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSearches>>
+>;
+export type ListSearchesQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary List search activity
+ */
+
+export function useListSearches<
+  TData = Awaited<ReturnType<typeof listSearches>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: ListSearchesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSearches>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSearchesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Server-side aggregation over the matching search rows in the requested
+time range. Used to power KPI cards, the trend chart, and top
+users / addresses lists. The server pages through the upstream API
+internally up to a hard cap (returns `truncated: true` if hit).
+
+Requires the caller to be authenticated AND on the `ALLOWED_ADMINS`
+allow-list.
+
+ * @summary Aggregated search activity summary
+ */
+export const getGetSearchesSummaryUrl = (params?: GetSearchesSummaryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/workspace/searches/summary?${stringifiedParams}`
+    : `/api/workspace/searches/summary`;
+};
+
+export const getSearchesSummary = async (
+  params?: GetSearchesSummaryParams,
+  options?: RequestInit,
+): Promise<SearchesSummary> => {
+  return customFetch<SearchesSummary>(getGetSearchesSummaryUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSearchesSummaryQueryKey = (
+  params?: GetSearchesSummaryParams,
+) => {
+  return [
+    `/api/workspace/searches/summary`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetSearchesSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSearchesSummary>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: GetSearchesSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSearchesSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetSearchesSummaryQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSearchesSummary>>
+  > = ({ signal }) => getSearchesSummary(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSearchesSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSearchesSummaryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSearchesSummary>>
+>;
+export type GetSearchesSummaryQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Aggregated search activity summary
+ */
+
+export function useGetSearchesSummary<
+  TData = Awaited<ReturnType<typeof getSearchesSummary>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: GetSearchesSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSearchesSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSearchesSummaryQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

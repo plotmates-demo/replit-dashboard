@@ -35,3 +35,4 @@ externalPort = 3000
 
 [userenv.shared]
 ALLOWED_ADMINS = "guillaume.ehinger@gmail.com, xiaojiao24@gmail.com, john.doe@dev.local"
+WORKSPACE_API_BASE_URL = "http://195.15.215.91"

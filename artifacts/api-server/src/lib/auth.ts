@@ -154,3 +154,35 @@ export async function requireAuth(
     res.status(401).json({ error: "Unauthorized" });
   }
 }
+
+/**
+ * Express middleware that requires the caller to be authenticated AND on the
+ * `ALLOWED_ADMINS` allow-list. Returns 401 for unauthenticated requests and
+ * 403 for authenticated-but-not-admin requests.
+ *
+ * This is the server-side authorization gate. The client `<AdminOnly>` gate
+ * is convenience UX — every admin-only route handler must also call this so
+ * a non-admin can't reach data by hitting the API directly.
+ */
+export async function requireAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  await requireAuth(req, res, () => {
+    const user = req.authUser;
+    if (!user) {
+      // requireAuth already sent the 401.
+      return;
+    }
+    if (!isAdmin(user.email)) {
+      req.log?.warn(
+        { userId: user.id, email: user.email },
+        "[auth] Rejected non-admin request",
+      );
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    next();
+  });
+}
