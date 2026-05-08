@@ -74,3 +74,26 @@ export function formatPercent(ratio: number): string {
 export function formatInteger(n: number): string {
   return n.toLocaleString();
 }
+
+/** Format epoch ms as "YYYY-MM-DD" in local time, suitable for <input type="date">. */
+export function toDateInputValue(ms: number): string {
+  const d = new Date(ms);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/** Parse "YYYY-MM-DD" as the start of that day in local time. */
+export function dateInputToFromMs(value: string): number | null {
+  if (!value) return null;
+  const t = new Date(`${value}T00:00:00`).getTime();
+  return Number.isFinite(t) ? t : null;
+}
+
+/** Parse "YYYY-MM-DD" as the end of that day in local time (inclusive). */
+export function dateInputToToMs(value: string): number | null {
+  if (!value) return null;
+  const t = new Date(`${value}T23:59:59.999`).getTime();
+  return Number.isFinite(t) ? t : null;
+}
